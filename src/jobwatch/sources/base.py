@@ -55,6 +55,18 @@ class Source(ABC):
     rate_limit_seconds: float = 2.0
     #: Pause before the single retry after a transient network failure.
     retry_delay_seconds: float = 5.0
+    #: Least time between two real fetches. A source class sets this when the
+    #: board itself states a limit; `fetchcache.apply_limit` sets it per source
+    #: otherwise. 0 means "always fetch". See fetchcache.py.
+    min_interval_seconds: float = 0.0
+    #: True when the interval is the board's own (terms, feed ttl) rather than
+    #: this tool's courtesy default. `--refresh` never overrides a hard one.
+    min_interval_hard: bool = False
+    #: The run's FetchCache. None (the default) means no saved copies at all:
+    #: every collect() fetches, which is what a test or a library caller wants.
+    fetch_cache = None
+    #: True after collect() when the jobs came from the saved copy.
+    served_from_cache: bool = False
 
     @abstractmethod
     def fetch(self) -> str:
@@ -74,21 +86,29 @@ class Source(ABC):
         A transient network failure gets one retry after a short pause: on a
         slow connection a large response can be cut off mid-download, and the
         second attempt nearly always succeeds. Anything else fails at once.
+
+        When the run has a fetch cache and this source was fetched less than
+        its interval ago, the saved copy is parsed and the network is left
+        alone (fetchcache.py). Only a successful fetch is saved.
         """
-        try:
-            payload = self.fetch()
-        except Exception as exc:
-            if not is_transient(exc):
-                log.exception("%s: fetch failed", self.name)
-                return []
-            log.warning("%s: %s; retrying once in %.0fs", self.name,
-                        type(exc).__name__, self.retry_delay_seconds)
-            time.sleep(self.retry_delay_seconds)
+        payload = self._saved_payload()
+        self.served_from_cache = payload is not None
+        if payload is None:
             try:
                 payload = self.fetch()
-            except Exception:
-                log.exception("%s: fetch failed after a retry", self.name)
-                return []
+            except Exception as exc:
+                if not is_transient(exc):
+                    log.exception("%s: fetch failed", self.name)
+                    return []
+                log.warning("%s: %s; retrying once in %.0fs", self.name,
+                            type(exc).__name__, self.retry_delay_seconds)
+                time.sleep(self.retry_delay_seconds)
+                try:
+                    payload = self.fetch()
+                except Exception:
+                    log.exception("%s: fetch failed after a retry", self.name)
+                    return []
+            self._save_payload(payload)
         try:
             jobs = self.parse(payload)
         except Exception:
@@ -96,6 +116,44 @@ class Source(ABC):
             return []
         log.info("%s: parsed %d jobs", self.name, len(jobs))
         return jobs
+
+    # -- saved copies (fetchcache.py) ---------------------------------------
+
+    def cache_key(self) -> str:
+        """What a saved copy is filed under: the fetch URL, else the name.
+
+        The URL, so that two config entries reading the same address share one
+        copy and one interval (a trial config next to the real one), and a
+        changed query is a different address and is fetched afresh.
+        """
+        try:
+            url = getattr(self, "url", "")
+        except Exception:               # a url property that needs more config
+            url = ""
+        return url if isinstance(url, str) and url else f"name:{self.name}"
+
+    def _saved_payload(self) -> str | None:
+        if self.fetch_cache is None or self.min_interval_seconds <= 0:
+            return None
+        from .fetchcache import describe
+
+        hit = self.fetch_cache.saved(self.cache_key(), self.min_interval_seconds)
+        if hit is None:
+            return None
+        payload, age = hit
+        log.info("%s: fetched %s ago, at most one fetch per %s%s; using the saved copy",
+                 self.name, describe(age), describe(self.min_interval_seconds),
+                 " (the board's own limit)" if self.min_interval_hard else "")
+        return payload
+
+    def _save_payload(self, payload: str) -> None:
+        if self.fetch_cache is None or not isinstance(payload, str):
+            return
+        try:
+            self.fetch_cache.store(self.cache_key(), payload)
+        except OSError:
+            # A cache that cannot be written must not cost the run its jobs.
+            log.warning("%s: could not save the response for reuse", self.name, exc_info=True)
 
 
 def filter_jobs(

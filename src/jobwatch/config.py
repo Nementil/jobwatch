@@ -77,7 +77,8 @@ def load(path: str | Path) -> dict:
 
 def collect_matching(config: dict, sources: Iterable[Source] | None = None,
                      keywords: Sequence[str] | None = None,
-                     locations: Sequence[str] | None = None) -> tuple[list[Job], int]:
+                     locations: Sequence[str] | None = None,
+                     refresh: bool = False) -> tuple[list[Job], int]:
     """Collect every source and filter each with its own location rule.
 
     Returns (matched, collected). A source with `locations:` in its config is
@@ -87,8 +88,18 @@ def collect_matching(config: dict, sources: Iterable[Source] | None = None,
     own `locations` still wins over both. A source's own `keywords` works the
     same way (an empty list lets every job through), for sources whose single
     entry is a notice rather than a job title (`pagewatch`).
+
+    Sources built here from the config get the fetch cache: one fetched less
+    than its interval ago is read from its saved copy instead of the network
+    (sources/fetchcache.py). `refresh` lifts the courtesy default, never a
+    board's own limit. Sources passed in by the caller are left as they are.
     """
     from .cli import build_sources
+    from .sources import fetchcache
+
+    if sources is None:
+        sources = build_sources(config)
+        fetchcache.attach(sources, config, refresh=refresh)
 
     keywords = config.get("keywords", []) if keywords is None else keywords
     default_locations = config.get("locations", []) if locations is None else locations
@@ -97,14 +108,21 @@ def collect_matching(config: dict, sources: Iterable[Source] | None = None,
 
     matched: list[Job] = []
     collected = 0
-    for source in (build_sources(config) if sources is None else sources):
+    reused = 0
+    for source in sources:
         jobs = source.collect()
+        reused += bool(getattr(source, "served_from_cache", False))
         collected += len(jobs)
         own = getattr(source, "locations", None)
         own_kw = getattr(source, "keywords", None)
         matched += filter_jobs(jobs, own_kw if own_kw is not None else keywords,
                                own if own is not None else default_locations,
                                excl_kw, excl_co)
+    if reused:
+        # Said once, at the end, because a run that reused everything finds
+        # nothing new and would otherwise look like a quiet market.
+        log.warning("%d source(s) were read from saved copies, not the network: fetched too "
+                    "recently to ask again (run with -v to see which)", reused)
     return matched, collected
 
 

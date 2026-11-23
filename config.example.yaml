@@ -145,6 +145,21 @@ retain_days: 180
 
 report_path: reports
 
+# How often a source may be fetched (sources/fetchcache.py). Each source's last
+# response is kept in cache_dir; a source fetched less than its interval ago is
+# read from that copy instead of the network, so the tool can be run and changed
+# many times a day while each board still sees one request.
+#   - A board that states its own limit keeps it whatever is written here:
+#     Remotive, Remote OK, Jobicy and Arbeitnow 6 hours, Himalayas 24 hours.
+#   - `min_interval_hours:` on a source sets a limit for that source. Jobindex and
+#     it-jobbank carry it below, because their feeds say <ttl>1440</ttl> (24 hours).
+#   - Every other source gets default_min_interval_hours. `jobwatch run --refresh`
+#     skips this default (never a board's own limit) when you want today's jobs now.
+fetch:
+  enabled: true
+  default_min_interval_hours: 1
+  cache_dir: .jobwatch/fetch-cache
+
 sources:
   # --- RSS: preferred. A feed is published for machine consumption. --------
   # company_in_title: Jobindex appends the employer to the title and puts a
@@ -153,24 +168,28 @@ sources:
   - name: jobindex-testautomatisering
     type: rss
     url: https://www.jobindex.dk/jobsoegning.rss?q=testautomatisering
+    min_interval_hours: 24   # the feed's own <ttl> is 1440 minutes
     company_in_title: true
     enabled: true
 
   - name: jobindex-softwaretester
     type: rss
     url: https://www.jobindex.dk/jobsoegning.rss?q=softwaretester
+    min_interval_hours: 24   # the feed's own <ttl> is 1440 minutes
     company_in_title: true
     enabled: true
 
   - name: jobindex-sdet
     type: rss
     url: https://www.jobindex.dk/jobsoegning.rss?q=test+automation
+    min_interval_hours: 24   # the feed's own <ttl> is 1440 minutes
     company_in_title: true
     enabled: true
 
   - name: it-jobbank-test
     type: rss
     url: https://www.it-jobbank.dk/jobsoegning.rss?q=test
+    min_interval_hours: 24   # the feed's own <ttl> is 1440 minutes
     company_in_title: true
     enabled: true
 

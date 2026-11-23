@@ -3,6 +3,7 @@
     python -m jobwatch gui          compact desktop UI
     python -m jobwatch run          collect, report new jobs, record them
     python -m jobwatch run --dry    collect and report, record nothing
+    python -m jobwatch run --refresh  fetch again now, except boards with their own limit
     python -m jobwatch stats        what the store currently holds
 
 --dry exists because the first run of a new source is the one most likely to
@@ -24,6 +25,7 @@ from .config import load as load_config
 from .models import Job
 from .ranking import RankingSettings, rank_jobs
 from .report import render_console, render_markdown
+from .sources.fetchcache import apply_limit
 from .sources import (ArbeitnowSource, AshbySource, BreezySource, BrowserSource, CustomJSONSource,
                       GreenhouseSource, PageWatchSource, RecruiteeSource,
                       HimalayasSource, JobBankSource, JobicySource, JobTechSource, LeverSource,
@@ -109,7 +111,8 @@ def build_sources(config: dict) -> list[Source]:
                 ))
             elif kind in BOARD_TYPES:
                 options = {k: v for k, v in entry.items()
-                           if k not in ("name", "type", "query", "enabled")}
+                           if k not in ("name", "type", "query", "enabled",
+                                        "min_interval_hours")}
                 sources.append(
                     BOARD_TYPES[kind](name=entry["name"], query=entry.get("query", ""), **options)
                 )
@@ -117,6 +120,7 @@ def build_sources(config: dict) -> list[Source]:
                 log.warning("unknown source type %r for %r, skipping", kind, entry.get("name"))
             if built < len(sources):
                 attach_locations(sources[-1], entry)
+                apply_limit(sources[-1], entry, config)
         except KeyError as exc:
             hint = ""
             if kind in ATS_TYPES and str(exc).strip("'") == "slug":
@@ -126,10 +130,10 @@ def build_sources(config: dict) -> list[Source]:
     return sources
 
 
-def run(config: dict, db_path: str, dry: bool) -> int:
+def run(config: dict, db_path: str, dry: bool, refresh: bool = False) -> int:
     retain_days = int(config.get("retain_days", 180))
 
-    matched, collected = collect_matching(config)
+    matched, collected = collect_matching(config, refresh=refresh)
     log.info("collected %d jobs before filtering", collected)
     # Both numbers, always. "27 matched" alone cannot tell a working filter
     # from one that excluded the entire market, and those look identical in a
@@ -361,6 +365,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("-c", "--config", default="config.yaml")
     parser.add_argument("--db", default="jobwatch.db")
     parser.add_argument("--dry", action="store_true", help="report without recording")
+    parser.add_argument("--refresh", action="store_true",
+                        help="run: fetch every source again now, except those whose board "
+                             "sets its own limit (those keep their saved copy)")
     parser.add_argument("--out", default="ads", help="capture/audit: folder for saved ads")
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
@@ -438,7 +445,7 @@ def main(argv: list[str] | None = None) -> int:
         return capture(config, args.out)
     if args.command == "audit":
         return audit_ads(config, args.out)
-    return run(config, args.db, args.dry)
+    return run(config, args.db, args.dry, refresh=args.refresh)
 
 
 if __name__ == "__main__":

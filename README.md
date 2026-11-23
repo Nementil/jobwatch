@@ -152,6 +152,17 @@ exist work by scraping it. The legal route is the job-alert e-mail LinkedIn send
 set up an alert, and add those jobs with `jobwatch add` (reading the alert e-mails
 automatically is a planned source).
 
+**Each source is fetched at most once per interval.** Working on a collector means
+running it many times in an afternoon, and some boards say how often they may be read:
+Remotive asks for at most four fetches a day, Himalayas refreshes once a day, and
+Jobindex's feed carries a 24-hour `<ttl>`. So every response is saved under
+`.jobwatch/fetch-cache`, and a source fetched less than its interval ago is parsed from
+that copy while the network is left alone. A board's own limit is declared on its
+source class (or as `min_interval_hours:` on a config entry) and nothing overrides it.
+Every other source gets a one-hour courtesy default, which `jobwatch run --refresh`
+skips. A run that reused copies says how many, so it never reads as a quiet market.
+Only a successful fetch is saved, and a failure never starts a new interval.
+
 The middle row is the one worth knowing about. Most employers do not run their own
 job board, they embed a hosted one, and every one of those publishes a public machine
 endpoint because the company's own careers page is itself a client of it.

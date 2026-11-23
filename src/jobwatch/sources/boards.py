@@ -120,6 +120,10 @@ class JSONBoardSource(Source):
 class RemotiveSource(JSONBoardSource):
     """remotive.com. `query` is a free-text search; `category` e.g. software-dev."""
 
+    # Remotive's API notes ask for at most four fetches a day, and block a
+    # client that asks more than twice a minute. Six hours keeps to four.
+    min_interval_seconds = 6 * 3600.0
+
     @property
     def url(self) -> str:
         q = self._q(search=self.query, category=self.options.get("category"),
@@ -146,6 +150,10 @@ class RemoteOKSource(JSONBoardSource):
     the example config is "remoteok".
     """
 
+    # No interval is published; the API returns every job on the board in one
+    # response, so it is treated like the other remote boards.
+    min_interval_seconds = 6 * 3600.0
+
     @property
     def url(self) -> str:
         q = self._q(tag=self.query)
@@ -171,6 +179,10 @@ class RemoteOKSource(JSONBoardSource):
 class JobicySource(JSONBoardSource):
     """jobicy.com. `query` is a tag; `geo` e.g. europe; `industry` e.g. dev."""
 
+    # Jobicy asks API users to read the feed a few times a day, not on every
+    # run. (Their terms were read second-hand; six hours is the cautious side.)
+    min_interval_seconds = 6 * 3600.0
+
     @property
     def url(self) -> str:
         q = self._q(count=self.options.get("count", 50), tag=self.query,
@@ -190,6 +202,10 @@ class JobicySource(JSONBoardSource):
 
 class HimalayasSource(JSONBoardSource):
     """himalayas.app search endpoint. `query` is a keyword."""
+
+    # Himalayas' API docs: the data is refreshed once every 24 hours, so there
+    # is no benefit in asking more often than once a day.
+    min_interval_seconds = 24 * 3600.0
 
     @property
     def url(self) -> str:
@@ -217,6 +233,10 @@ class ArbeitnowSource(JSONBoardSource):
     The endpoint has no search parameter, so `query` is unused and the
     keyword filter does the work. `remote_only` keeps remote postings only.
     """
+
+    # No interval is published; a large free API with no key deserves the
+    # same restraint as the boards that do state one.
+    min_interval_seconds = 6 * 3600.0
 
     @property
     def url(self) -> str:

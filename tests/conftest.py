@@ -26,6 +26,16 @@ def no_retry_pause(monkeypatch):
     monkeypatch.setattr(Source, "retry_delay_seconds", 0.0)
 
 
+@pytest.fixture(autouse=True)
+def fetch_cache_in_tmp(monkeypatch, tmp_path):
+    """A run saves each source's response for reuse. In a test that copy goes
+    to a throwaway folder: never into the real `.jobwatch/fetch-cache`, where
+    it would be served to the next real run as if a board had said it."""
+    from jobwatch.sources import fetchcache
+
+    monkeypatch.setattr(fetchcache, "DEFAULT_DIR", tmp_path / "fetch-cache")
+
+
 @pytest.fixture
 def store() -> JobStore:
     """An isolated in-memory store. No filesystem side effects, no cleanup."""
