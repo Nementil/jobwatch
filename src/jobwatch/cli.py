@@ -339,6 +339,22 @@ def consent(source_name: str | None, config_path: str) -> int:
     return 0 if save_consent_state(entry["url"], out) else 1
 
 
+def tolerant_output() -> None:
+    """Let the report print a character the output stream cannot encode.
+
+    A job title can hold any character. A Windows console takes them all, but a
+    stream redirected to a file or a pipe is cp1252 there, and one Polish title
+    ("Młodszy tester") raised UnicodeEncodeError in the middle of `run`: after the
+    sources were fetched and before anything was recorded, so the whole run was
+    lost. The character is replaced on such a stream; the Markdown report is
+    written as UTF-8 and keeps it.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="jobwatch", description="Job board monitor.")
     parser.add_argument("command",
@@ -371,6 +387,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", default="ads", help="capture/audit: folder for saved ads")
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
+    tolerant_output()
 
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
