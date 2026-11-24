@@ -31,3 +31,6 @@ config.private.yaml
 .jobwatch/
 jobwatch.db.bak-*
 *.db.bak*
+
+# Private second search (bridge jobs): its own config, database and reports.
+bridge/
