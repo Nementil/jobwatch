@@ -97,6 +97,29 @@ class TestSoftAndWaived:
         # "not a requirement" contains "requirement".
         assert level("Danish is not a requirement, but it is a plus.") == OK
 
+    @pytest.mark.parametrize("text", [
+        # Wolt Market, Søborg, 2026-11-24. One clause, two statements: the word
+        # nearest to "Danish" is "required", and it is about English.
+        "Fluent English is required, Danish is a plus",
+        "English is required and Danish is an advantage",
+        "Danish is a plus, but fluent English is required",
+    ])
+    def test_a_plus_keeps_its_own_side_of_the_comma(self, text):
+        evidence = read_evidence(text)
+        assert "da" in evidence.preferred
+        assert "da" not in evidence.required
+        assert level(text) == PLUS
+
+    @pytest.mark.parametrize("text", [
+        # The second language has no cue of its own, so it shares the first one's.
+        "Fluent in English and Danish",
+        "Danish and English are required",
+        "Fluent Danish, written and spoken, is required",
+        "Danish, Swedish or Norwegian is required",
+    ])
+    def test_a_shared_requirement_still_covers_every_language_named(self, text):
+        assert "da" in read_evidence(text).required
+
 
 class TestNotARequirement:
     @pytest.mark.parametrize("text", [

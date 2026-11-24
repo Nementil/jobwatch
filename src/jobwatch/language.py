@@ -273,6 +273,24 @@ def _mask(text: str, pattern: re.Pattern) -> tuple[str, list[int]]:
 
 _STRENGTH = {"preferred": 0, "required": 1, "waived": 2}
 
+# Where one statement inside a clause ends and the next begins. "Fluent English
+# is required, Danish is a plus" is one clause and two statements, and the cue
+# that belongs to "Danish" is the one on its own side of the comma.
+_SEGMENT_SPLIT = re.compile(
+    r",|\s(?:and|but|while|whereas|og|men|mens|och|und|aber|et|mais|ma|pero)\s")
+
+
+def _segment(clause: str, position: int) -> tuple[int, int]:
+    """Start and end of the statement around `position`."""
+    start, end = 0, len(clause)
+    for m in _SEGMENT_SPLIT.finditer(clause):
+        if m.end() <= position:
+            start = m.end()
+        elif m.start() >= position:
+            end = m.start()
+            break
+    return start, end
+
 
 def _classify_clause(clause: str) -> dict[str, str]:
     """Language code -> 'required' | 'preferred' | 'waived' for one clause."""
@@ -289,7 +307,14 @@ def _classify_clause(clause: str) -> dict[str, str]:
     out: dict[str, str] = {}
     for position, code in mentions:
         if cues:
-            verdict = min(cues, key=lambda cue: abs(cue[0] - position))[1]
+            # A cue in the mention's own statement beats a nearer one across a
+            # comma or an "and": in "fluent English is required, Danish is a
+            # plus" the word nearest to "Danish" is "required", and it is not
+            # about Danish. Without a cue of its own ("fluent in English and
+            # Danish") the mention takes the nearest cue in the clause.
+            start, end = _segment(clause, position)
+            own = [cue for cue in cues if start <= cue[0] < end]
+            verdict = min(own or cues, key=lambda cue: abs(cue[0] - position))[1]
         elif weak:
             verdict = "required"
         else:
