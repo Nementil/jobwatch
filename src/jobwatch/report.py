@@ -18,7 +18,7 @@ from typing import Sequence
 
 from .ranking import TIERS, UNVIABLE, Ranked
 
-_HEADINGS = {
+HEADINGS = {
     "viable": "Worth applying",
     "long shot": "Long shots",
     UNVIABLE: "Probably not viable",
@@ -79,7 +79,7 @@ def render_markdown(items: Sequence[Ranked], run_date: date) -> str:
         "",
     ]
     for tier, members in grouped.items():
-        lines += [f"## {_HEADINGS[tier]} ({len(members)})", ""]
+        lines += [f"## {HEADINGS[tier]} ({len(members)})", ""]
         for item in members:
             job = item.job
             where = f" - {item.vacancy.location}" if item.vacancy.location else ""
@@ -100,7 +100,7 @@ def render_console(items: Sequence[Ranked], run_date: date) -> str:
 
     out = [f"[{run_date.isoformat()}] {len(items)} new vacancy(ies)", "=" * 46]
     for tier, members in group_by_tier(items).items():
-        out.append(f"\n{_HEADINGS[tier].upper()} ({len(members)})")
+        out.append(f"\n{HEADINGS[tier].upper()} ({len(members)})")
         out.append("-" * 46)
         for item in members:
             job = item.job

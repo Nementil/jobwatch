@@ -5,6 +5,7 @@
     python -m jobwatch run --dry    collect and report, record nothing
     python -m jobwatch run --refresh  fetch again now, except boards with their own limit
     python -m jobwatch stats        what the store currently holds
+    python -m jobwatch inbox        a local page to paste an advert into and score it
 
 --dry exists because the first run of a new source is the one most likely to
 be wrong, and without it a bad selector silently marks a hundred junk rows as
@@ -366,7 +367,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="jobwatch", description="Job board monitor.")
     parser.add_argument("command",
                         choices=["run", "stats", "gui", "mark", "add", "consent", "capture", "audit",
-                                 "probe"])
+                                 "probe", "inbox"])
     parser.add_argument("needle", nargs="?",
                         help="mark: text identifying the job; probe: the page URL")
     parser.add_argument("status", nargs="?", choices=STATUSES,
@@ -391,7 +392,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--refresh", action="store_true",
                         help="run: fetch every source again now, except those whose board "
                              "sets its own limit (those keep their saved copy)")
-    parser.add_argument("--out", default="ads", help="capture/audit: folder for saved ads")
+    parser.add_argument("--out", default="",
+                        help="capture/audit: folder for saved ads (default: ads); "
+                             "inbox: folder for kept adverts (default: inbox, next to the database)")
+    parser.add_argument("--port", type=int, default=0,
+                        help="inbox: port to listen on, on this computer only (default: 8765)")
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
     tolerant_output()
@@ -460,15 +465,19 @@ def main(argv: list[str] | None = None) -> int:
     config_path = Path(args.config)
     if args.command == "audit" and not config_path.exists():
         # Auditing reads saved files only; the default language profile will do.
-        return audit_ads({}, args.out)
+        return audit_ads({}, args.out or "ads")
     if not config_path.exists():
         log.error("config not found: %s (copy config.example.yaml)", config_path)
         return 2
     config = load_config(config_path)
     if args.command == "capture":
-        return capture(config, args.out)
+        return capture(config, args.out or "ads")
     if args.command == "audit":
-        return audit_ads(config, args.out)
+        return audit_ads(config, args.out or "ads")
+    if args.command == "inbox":
+        from . import inbox
+        out = Path(args.out) if args.out else Path(args.db).parent / "inbox"
+        return inbox.serve(config, args.db, out, args.port or inbox.DEFAULT_PORT)
     return run(config, args.db, args.dry, refresh=args.refresh)
 
 

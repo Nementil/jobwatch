@@ -15,6 +15,7 @@ python -m jobwatch gui            # compact desktop UI (tkinter, no extra deps)
 python -m jobwatch run --dry      # collect and report, record nothing
 python -m jobwatch run            # record and write reports/<date>.md
 python -m jobwatch stats          # status breakdown, response rate, worklist
+python -m jobwatch inbox          # local page: paste an advert, get its verdict
 python -m jobwatch capture        # save real ads to ads/ for labelling
 python -m jobwatch audit          # how often the language check agrees with you
 python -m jobwatch probe <url>    # find the card selector for a board with no feed
@@ -152,6 +153,16 @@ exist work by scraping it. The legal route is the job-alert e-mail LinkedIn send
 set up an alert, and add those jobs with `jobwatch add` (reading the alert e-mails
 automatically is a planned source).
 
+**The inbox is the door for everything a program may not read.** `python -m jobwatch
+inbox` serves one page on 127.0.0.1. You copy an advert in your browser, paste it, and
+it is scored by the same language check and ranking as a feed's jobs, against the same
+history. The page fetches nothing: the link you give is stored as a label and never
+opened, so the reading of the site is done by you and only by you. Nothing is recorded
+until you press Keep (the job goes on the worklist and the advert's text is saved in
+`inbox/`, next to the database) or Skip. A feed's filter drops what it does not like;
+the inbox scores it anyway and tells you what the filter would have said, because a
+person chose that advert.
+
 **Each source is fetched at most once per interval.** Working on a collector means
 running it many times in an afternoon, and some boards say how often they may be read:
 Remotive asks for at most four fetches a day, Himalayas refreshes once a day, and
@@ -277,6 +288,7 @@ src/jobwatch/
   gui.py             tkinter UI, worker thread + Queue
   config.py          config.yaml + private overlay, per-source filtering
   capture.py         save real ads, read labels back, audit
+  inbox.py           local page for pasted adverts: verdict, keep, skip
   probe.py           render a page, rank candidate card selectors
   sources/
     base.py          Source ABC: fetch/parse split, failure isolation
@@ -296,6 +308,7 @@ tests/
   test_vacancies.py  store, CLI and sources once listings group
   test_boards.py     board and ATS parsers, from documented shapes
   test_capture.py    capture, labels, audit
+  test_inbox.py      pasted adverts: form, verdict, recording, HTTP
   test_real_ads.py   the detector against ads you labelled
   test_gui.py        input parsing + row/results alignment (opt in)
   fixtures/          saved payloads

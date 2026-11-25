@@ -68,6 +68,7 @@ def render(vacancy: Vacancy, profile: LanguageProfile, today: date) -> str:
         ("company", job.company),
         ("title", job.title),
         ("url", job.url),
+        ("location", vacancy.location),
         ("sources", ", ".join(vacancy.sources)),
         ("captured", today.isoformat()),
     ]
@@ -78,20 +79,28 @@ def render(vacancy: Vacancy, profile: LanguageProfile, today: date) -> str:
     return "\n".join(lines)
 
 
+def path_for(vacancy: Vacancy, out: Path) -> Path:
+    """Where `save` puts one vacancy.
+
+    The name is built from employer, title and the primary fingerprint, so
+    the same vacancy captured twice lands on the same file.
+    """
+    job = vacancy.primary
+    return out / f"{_slug(job.company, 24)}--{_slug(job.title)}--{job.fingerprint[:8]}.txt"
+
+
 def save(vacancies: Sequence[Vacancy], out: Path, profile: LanguageProfile,
          today: date | None = None) -> tuple[int, int]:
     """Write one file per vacancy. Returns (written, already there).
 
     An existing file is never overwritten: it may carry a label you typed.
-    The name is built from employer, title and the primary fingerprint, so
-    the same vacancy captured twice lands on the same file.
+    See `path_for` for the name.
     """
     today = today or date.today()
     out.mkdir(parents=True, exist_ok=True)
     written = existing = 0
     for vacancy in vacancies:
-        job = vacancy.primary
-        path = out / f"{_slug(job.company, 24)}--{_slug(job.title)}--{job.fingerprint[:8]}.txt"
+        path = path_for(vacancy, out)
         if path.exists():
             existing += 1
             continue

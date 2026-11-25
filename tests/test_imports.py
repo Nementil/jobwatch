@@ -26,6 +26,7 @@ MODULES = [
     # correct; importing it is what would be wrong.
     "jobwatch.cli",
     "jobwatch.gui",
+    "jobwatch.inbox",
     "jobwatch.capture",
     "jobwatch.config",
     "jobwatch.dedupe",

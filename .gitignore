@@ -21,6 +21,9 @@ jobwatch-startup.log
 # Ads saved by `jobwatch capture`. Employer text, may contain recruiter contacts.
 ads/
 
+# Adverts kept through `jobwatch inbox`. Same reason as ads/.
+inbox/
+
 # Pages saved by `jobwatch probe`.
 probe/
 
