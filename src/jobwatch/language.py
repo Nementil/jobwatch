@@ -125,7 +125,7 @@ _STRONG = re.compile(
 # not, and both contain "speak".
 _WEAK = re.compile(
     r"\bspeak|\bspoken\b|\bwrite\b|\bwritten\b|\bexcellent\b|\bstrong\b|\bgood\b|command\s+of"
-    r"|skills\s+in|communicat"
+    r"|skills\s+in|communicat|kommuni[kc]"
     r"|\btaler\b|\bskriver\b|behersker|skrift\s+og\s+tale|tale\s+og\s+skrift|mundtlig|skriftlig|\bgode?\b|stærke"
     r"|\btalar\b|behärskar|tal\s+och\s+skrift|goda?\s+kunskaper|mycket\s+god"
     r"|\bgute?\b|sehr\s+gute|kenntnisse|wort\s+und\s+schrift"
@@ -243,6 +243,12 @@ class LanguageEvidence:
     preferred: frozenset[str] = frozenset()
     waived: frozenset[str] = frozenset()
     english_workplace: bool = False
+    #: Languages asked for as alternatives ("Danish or English"): any one of a
+    #: group is enough. Every member is also in `required`.
+    either: tuple[frozenset[str], ...] = ()
+    #: Languages required on their own somewhere in the ad, which no
+    #: alternative elsewhere can excuse.
+    firm: frozenset[str] = frozenset()
 
 
 def _mentions(clause: str) -> list[tuple[int, str]]:
@@ -326,15 +332,65 @@ def _classify_clause(clause: str) -> dict[str, str]:
     return out
 
 
+_OR = re.compile(r"\b(?:or|eller|oder|ou|oppure)\b")
+_AND = re.compile(r"\b(?:and|og|samt|och|und|et|as\s+well\s+as)\b|\+|&")
+#: Longest stretch between two language names that can still be one "X or Y".
+_OR_REACH = 40
+
+
+def _alternatives(clause: str, codes: set[str]) -> list[frozenset[str]]:
+    """Groups of `codes` the clause offers as alternatives: "Danish or English".
+
+    Two neighbouring mentions are linked by an "or" between them, or by a bare
+    comma when the list goes on to end in one ("Danish, Swedish or Norwegian").
+    An "and" between them is not a link, so "Danish and English or Swedish"
+    leaves Danish on its own.
+    """
+    found = sorted((p, c) for p, c in _mentions(clause) if c in codes)
+    groups: list[frozenset[str]] = []
+    chain: list[str] = []
+    linked_by_or = False
+
+    def close() -> None:
+        nonlocal chain, linked_by_or
+        if linked_by_or and len(set(chain)) > 1:
+            groups.append(frozenset(chain))
+        chain, linked_by_or = [], False
+
+    previous_end = 0
+    for position, code in found:
+        between = clause[previous_end:position] if chain else ""
+        if chain:
+            is_or = (len(between) <= _OR_REACH and _OR.search(between) is not None
+                     and _AND.search(between) is None)
+            is_list = between.strip(" ,") == "" and "," in between
+            if is_or:
+                linked_by_or = True
+            elif not is_list:
+                close()
+        chain.append(code)
+        word = _MENTION.match(clause, position) or _COMPOUND.match(clause, position)
+        previous_end = word.end() if word else position
+    close()
+    return groups
+
+
 def read_evidence(text: str) -> LanguageEvidence:
     """Everything the text says about languages."""
     lowered = text.lower()
     required: set[str] = set()
     preferred: set[str] = set()
     waived: set[str] = set()
+    firm: set[str] = set()
+    either: list[frozenset[str]] = []
     for clause in _CLAUSE_SPLIT.split(lowered):
-        for code, verdict in _classify_clause(clause).items():
+        verdicts = _classify_clause(clause)
+        for code, verdict in verdicts.items():
             {"required": required, "preferred": preferred, "waived": waived}[verdict].add(code)
+        asked = {code for code, verdict in verdicts.items() if verdict == "required"}
+        groups = _alternatives(clause, asked) if len(asked) > 1 else []
+        either.extend(groups)
+        firm |= asked - set().union(*groups) if groups else asked
     waived_set = frozenset(waived)
     required_set = frozenset(required - waived_set)
     return LanguageEvidence(
@@ -343,6 +399,8 @@ def read_evidence(text: str) -> LanguageEvidence:
         preferred=frozenset(preferred - waived_set - required_set),
         waived=waived_set,
         english_workplace=bool(_ENGLISH_WORKPLACE.search(lowered)),
+        either=tuple(g - waived_set for g in either if len(g - waived_set) > 1),
+        firm=frozenset(firm - waived_set),
     )
 
 
@@ -423,7 +481,13 @@ def assess_language(text: str, profile: LanguageProfile = DEFAULT_PROFILE) -> La
     * unknown: the text says nothing either way (often a title alone).
     """
     ev = read_evidence(text)
-    missing = sorted(c for c in ev.required if c not in profile.fluent)
+    # "Danish or English" asks for one of them. A language you lack is excused
+    # when the same group holds one you work in, unless the ad also requires
+    # it on its own somewhere else.
+    excused = {c for c in ev.required
+               if c not in profile.fluent and c not in ev.firm
+               and any(c in group and group & profile.fluent for group in ev.either)}
+    missing = sorted(c for c in ev.required if c not in profile.fluent and c not in excused)
     if missing:
         basic = [c for c in missing if c in profile.basic]
         note = f" (you have basic {_names(basic)})" if basic else ""
@@ -434,7 +498,8 @@ def assess_language(text: str, profile: LanguageProfile = DEFAULT_PROFILE) -> La
     # The ad's own language yields to anything the ad says about it: a
     # Danish ad that calls Danish "en fordel" has told you it is optional.
     if (lang and lang not in profile.fluent and not ev.english_workplace
-            and lang not in ev.waived and lang not in ev.preferred):
+            and lang not in ev.waived and lang not in ev.preferred
+            and lang not in excused):
         basic = " (you have basic)" if lang in profile.basic else ""
         return LanguageVerdict(LIKELY, f"Ad in {LANGUAGES[lang]}",
                                f"ad is written in {LANGUAGES[lang]}{basic}", (lang,))
@@ -452,6 +517,11 @@ def assess_language(text: str, profile: LanguageProfile = DEFAULT_PROFILE) -> La
         return LanguageVerdict(OK, f"No {_names(waived)} needed",
                                f"ad says {_names(waived)} is not required", tuple(waived),
                                stated=True)
+    if excused:
+        spoken = set().union(*(g & profile.fluent for g in ev.either if g & excused))
+        return LanguageVerdict(OK, f"{_names(excused)} or {_names(spoken)}",
+                               f"ad accepts {_names(spoken)} in place of {_names(excused)}",
+                               tuple(sorted(excused)), stated=True)
     if lang or ev.required:
         shown = lang or sorted(ev.required)[0]
         return LanguageVerdict(OK, LANGUAGES[shown], f"ad is in {LANGUAGES[shown]}", (shown,))

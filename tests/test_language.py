@@ -121,6 +121,55 @@ class TestSoftAndWaived:
         assert "da" in read_evidence(text).required
 
 
+class TestEitherLanguage:
+    """ "Danish or English" asks for one of them, the usual wording in cleaning,
+    kitchen and warehouse adverts (ISS, IKEA, 2026-11-24)."""
+
+    @pytest.mark.parametrize("text", [
+        "Det er et krav at du kan kommunikere enten dansk eller engelsk",
+        "Kan kommunikere på dansk eller engelsk",
+        "Speak basic Danish or basic English.",
+        "You must speak Danish or English.",
+    ])
+    def test_one_of_two_is_enough_when_you_work_in_the_other(self, text):
+        verdict = assess_language(text)
+        assert verdict.level == OK
+        assert verdict.stated
+        assert verdict.label == "Danish or English"
+
+    def test_the_alternative_is_recorded_as_a_group(self):
+        evidence = read_evidence("Fluent German or French, written and spoken.")
+        assert evidence.either == (frozenset({"de", "fr"}),)
+        assert evidence.firm == frozenset()
+        assert evidence.required == frozenset({"de", "fr"})
+
+    def test_a_list_ending_in_or_is_one_group(self):
+        evidence = read_evidence("Danish, Swedish or Norwegian is required.")
+        assert evidence.either == (frozenset({"da", "sv", "no"}),)
+
+    def test_none_of_the_alternatives_spoken_is_still_blocked(self):
+        assert level("Fluent in Danish or Swedish is required.") == BLOCKED
+
+    @pytest.mark.parametrize("text", [
+        "Fluent in English and Danish.",
+        "Du taler og skriver dansk og engelsk.",
+        "Kan kommunikere mundtligt og skriftligt både på dansk og engelsk",
+        "Fluent in Danish and English or German.",        # Danish stands alone
+    ])
+    def test_and_is_not_or(self, text):
+        assert level(text) == BLOCKED
+
+    def test_a_firm_requirement_elsewhere_is_not_excused(self):
+        text = ("You must speak Danish or English. "
+                "Fluent Danish is required for the reception shift.")
+        assert level(text) == BLOCKED
+
+    def test_a_language_nobody_speaks_here_does_not_excuse_itself(self):
+        only_english = LanguageProfile(fluent=frozenset({"en"}))
+        assert level("Fluent German or French is required.", only_english) == BLOCKED
+        assert level("Fluent German or English is required.", only_english) == OK
+
+
 class TestNotARequirement:
     @pytest.mark.parametrize("text", [
         "Experience with the Danish healthcare market.",
