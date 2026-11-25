@@ -383,6 +383,11 @@ sources:
   #                                        ->  type: successfactors, base_url: + query:
   #       Reads /sitemap.xml and fetches only job pages whose link has a
   #       `query` word, at most `detail_limit` of them (default 40).
+  #   a board with no feed whose job pages carry schema.org JobPosting data
+  #   (view source: a script of type "application/ld+json" with "JobPosting")
+  #                                        ->  type: sitemap, url: of its job sitemap + query:
+  #       Same restraint: only pages whose link has a `query` word, newest first,
+  #       at most `detail_limit`. Add min_interval_hours: 24.
   # - name: big-employer
   #   type: successfactors
   #   base_url: https://jobs.example.com

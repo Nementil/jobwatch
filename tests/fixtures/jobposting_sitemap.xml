@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+	<url>
+		<loc>https://jobs.example.dk/stillinger/</loc>
+		<lastmod>2026-11-24T09:12:03+00:00</lastmod>
+	</url>
+	<url>
+		<loc>https://jobs.example.dk/job/kok-til-cafe-i-koebenhavn/</loc>
+		<lastmod>2026-07-18T16:13:12+00:00</lastmod>
+	</url>
+	<url>
+		<loc>https://jobs.example.dk/job/erfaren-tjener-soeges-til-restaurant/</loc>
+		<lastmod>2026-11-20T08:00:00+00:00</lastmod>
+	</url>
+	<url>
+		<loc>https://jobs.example.dk/job/opvasker-til-travl-restaurant-paa-vesterbro/</loc>
+		<lastmod>2026-11-23T11:30:00+00:00</lastmod>
+	</url>
+	<url>
+		<loc>https://jobs.example.dk/job/koekkenmedhjaelper-soeges-til-kantine/</loc>
+		<lastmod>2026-10-02T07:45:00+00:00</lastmod>
+	</url>
+	<url>
+		<loc>https://jobs.example.dk/job/overtjener-til-hotel/</loc>
+		<lastmod>2026-11-22T10:00:00+00:00</lastmod>
+	</url>
+	<url>
+		<loc>https://jobs.example.dk/job/tjener-uden-dato/</loc>
+	</url>
+</urlset>

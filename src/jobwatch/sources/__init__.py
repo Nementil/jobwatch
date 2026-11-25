@@ -7,6 +7,7 @@ from .boards import (ArbeitnowSource, HimalayasSource, JobBankSource, JobicySour
 from .browser import BrowserSource, JobBoardPage, RawListing, listings_to_jobs
 from .custom import CustomJSONSource, PageWatchSource
 from .rss import RSSSource, split_title_company
+from .sitemap import JobPostingSitemapSource
 
 __all__ = [
     "Source", "filter_jobs", "RSSSource", "split_title_company",
@@ -14,5 +15,5 @@ __all__ = [
     "GreenhouseSource", "LeverSource", "AshbySource", "WorkableSource",
     "SmartRecruitersSource", "BreezySource", "RecruiteeSource", "RemotiveSource", "RemoteOKSource", "JobicySource",
     "HimalayasSource", "ArbeitnowSource", "JobTechSource", "JobBankSource", "SuccessFactorsSource",
-    "CustomJSONSource", "PageWatchSource",
+    "CustomJSONSource", "PageWatchSource", "JobPostingSitemapSource",
 ]

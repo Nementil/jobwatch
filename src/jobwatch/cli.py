@@ -31,6 +31,7 @@ from .sources import (ArbeitnowSource, AshbySource, BreezySource, BrowserSource,
                       HimalayasSource, JobBankSource, JobicySource, JobTechSource, LeverSource,
                       RemoteOKSource, RemotiveSource, RSSSource, SmartRecruitersSource,
                       Source, SuccessFactorsSource, WorkableSource, filter_jobs)
+from .sources.sitemap import JobPostingSitemapSource
 from .store import STATUSES, JobStore
 
 log = logging.getLogger("jobwatch")
@@ -108,6 +109,12 @@ def build_sources(config: dict) -> list[Source]:
                 sources.append(PageWatchSource(
                     name=entry["name"], url=entry["url"], company=entry.get("company", ""),
                     empty_text=entry.get("empty_text", ""),
+                ))
+            elif kind == "sitemap":
+                sources.append(JobPostingSitemapSource(
+                    name=entry["name"], url=entry["url"], company=entry.get("company", ""),
+                    query=entry.get("query", ""),
+                    **{k: entry[k] for k in ("path", "detail_limit") if k in entry},
                 ))
             elif kind in BOARD_TYPES:
                 options = {k: v for k, v in entry.items()
