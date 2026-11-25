@@ -32,6 +32,7 @@ ranking can penalise a restriction that excludes you.
 from __future__ import annotations
 
 import json
+import logging
 import re
 import urllib.parse
 from datetime import date, datetime, timezone
@@ -40,6 +41,8 @@ from typing import Any, Iterable
 from ..models import Job
 from .ats import _fetch_json
 from .base import Source
+
+log = logging.getLogger(__name__)
 
 
 def parse_date(value: Any) -> date | None:
@@ -276,6 +279,19 @@ class JobTechSource(JSONBoardSource):
     #: becomes a repeated parameter, which the API reads as "any of".
     FILTERS = ("region", "municipality", "country", "occupation-field",
                "occupation-group", "occupation-name", "remote", "employer")
+    #: Config keys that are not API filters and are meant to be here.
+    _OTHER_KEYS = ("limit", "locations", "keywords", "company")
+
+    def __init__(self, name: str, query: str = "", **options: Any) -> None:
+        super().__init__(name, query, **options)
+        known = {f for key in self.FILTERS for f in (key, key.replace("-", "_"))}
+        unknown = sorted(set(options) - known - set(self._OTHER_KEYS))
+        if unknown:
+            # Said out loud because the failure is silent otherwise: `municipalities:`
+            # (plural) was ignored for two months, so a search meant for Malmö and Lund
+            # asked for all of Sweden and kept the first 100 ads, wherever they were.
+            log.warning("%s: jobtech does not know the option(s) %s; they are ignored. "
+                        "Filters are: %s", name, ", ".join(unknown), ", ".join(self.FILTERS))
 
     @property
     def url(self) -> str:

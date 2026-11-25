@@ -364,6 +364,17 @@ class TestJobTechFilters:
     def test_unknown_options_are_not_sent(self):
         assert "colour" not in JobTechSource("p", "qa", colour="blue").url
 
+    def test_a_misspelt_filter_is_reported_not_swallowed(self, caplog):
+        # `municipalities:` went unnoticed in a real config: the search ran Sweden-wide.
+        src = JobTechSource("skane", "QA", municipalities=["oYPt_yRA_Smm"])
+        assert "municipality=" not in src.url
+        assert "skane" in caplog.text and "municipalities" in caplog.text
+
+    def test_known_keys_are_not_reported(self, caplog):
+        JobTechSource("p", "qa", municipality=["oYPt_yRA_Smm"], occupation_field="x", limit=50,
+                      locations=["Malmö"], keywords=[], company="Platsbanken")
+        assert caplog.text == ""
+
 
 class TestSmartRecruitersFilters:
     def test_city_narrows_a_group_account(self):
