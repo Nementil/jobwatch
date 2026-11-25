@@ -238,9 +238,14 @@ LOCATION_HINTS: tuple[str, ...] = (
     "Aalborg", "Alborg", "Aarhus", "Arhus", "Odense", "Viborg", "Lyngby",
     "Helsingborg", "Stockholm", "Gothenburg", "Goteborg", "Lund", "Malmo",
     "Jylland", "Jutland", "Sjaelland", "Zealand", "Fyn", "Funen",
-    "Denmark", "Danmark", "Sweden", "Sverige",
-    "Remote", "Hybrid",
 )
+# Towns and regions only. The list used to end with "Denmark", "Danmark",
+# "Sweden", "Sverige", "Remote" and "Hybrid", and each of them hid vacancies:
+# an ad saying "en af Danmarks største" was labelled "Danmark", and a location
+# filter made of town names then dropped it, where the same ad with no label
+# would have been kept. 13 of 123 listings in one run of a Copenhagen-only
+# search went that way. A country or a way of working cannot place a job in a
+# town, so it is no better than no guess, and it is not guessed.
 
 
 def _location_from_text(*fragments: str) -> str:
@@ -252,13 +257,13 @@ def _location_from_text(*fragments: str) -> str:
     empty column on most rows and a guess read out of the text the feed does
     publish.
 
-    A guess is the better trade ONLY because of how this value is used. It is
-    display metadata, shown so a human can tell Copenhagen from Aalborg at a
-    glance. It is deliberately not part of `Job.fingerprint`, and the location
-    FILTER already skips any job whose location is empty, so a wrong guess
-    cannot hide a vacancy that an empty field would have shown. The cost of
-    being wrong is a misleading label on one line; the cost of being empty is
-    scanning every posting by hand.
+    A guess is the better trade because of how this value is used. It is shown
+    so a human can tell Copenhagen from Aalborg at a glance, and it is
+    deliberately not part of `Job.fingerprint`. It IS read by the location
+    filter, though: the filter skips a job with no location and tests one that
+    has any, guessed or not. So a guess can hide a vacancy an empty field would
+    have shown, which is why only towns and regions are guessed (see the note
+    under LOCATION_HINTS) and anything vaguer is left empty.
 
     First match wins rather than collecting all of them, because a job listed
     in three offices is still one job and the point is a rough orientation,

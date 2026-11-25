@@ -167,6 +167,27 @@ class TestLocationFallback:
         # an empty field cannot hide a vacancy. A wrong guess is worse.
         assert _location_from_text("Fuldtidsstilling, ansoegningsfrist snarest") == ""
 
+    @pytest.mark.parametrize("text", [
+        "Vi er en af Danmarks største rengøringsvirksomheder",
+        "One of the largest cleaning companies in Denmark",
+        "Kontor i Sverige, hybrid arbejdsplads",
+        "Remote work is possible two days a week",
+    ])
+    def test_a_country_or_a_way_of_working_is_not_a_town(self, text):
+        assert _location_from_text(text) == ""
+
+    def test_a_town_filter_keeps_a_job_whose_ad_only_names_the_country(self):
+        # The case that was lost: guessed "Danmark", then dropped by a list of town names.
+        class Entry:
+            summary = "Vi er en af Danmarks største rengøringsvirksomheder"
+            title = "Rengøringsassistent"
+        job = Job(title=Entry.title, company="Renhold A/S", url="https://x.dk/1",
+                  source="jobindex", location=normalise_location(Entry()))
+        assert filter_jobs([job], [], ["København", "Frederiksberg"]) == [job]
+
+    def test_a_town_is_still_found_next_to_a_country(self):
+        assert _location_from_text("Our Aarhus office, Denmark (hybrid)") == "Aarhus"
+
     def test_structured_field_beats_the_heuristic(self):
         class Entry:
             location = "Odense"
