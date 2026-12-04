@@ -217,3 +217,61 @@ class TestAvoid:
         assert settings.avoid == {}
         assert (assessed(job("Automation Engineer"), settings=settings).score
                 == assessed(job("Automation Engineer", description=self.PLC_AD), settings=settings).score)
+
+
+class TestHiresFromAbroad:
+    """The welcome bonus: an ad that says it relocates people, or sponsors visas,
+    ranks above the same ad without it, and says why."""
+
+    def test_relocation_support_adds_the_bonus_and_names_it(self):
+        plain = assessed(job())
+        welcoming = assessed(job(description=ENGLISH_AD + " We offer relocation support."))
+        assert welcoming.score > plain.score
+        assert any("hires from abroad" in r and "relocation support" in r
+                   for r in welcoming.reasons)
+
+    def test_several_phrases_earn_one_bonus(self):
+        one = assessed(job(description=ENGLISH_AD + " Relocation package included."))
+        many = assessed(job(description=ENGLISH_AD + " Relocation package, visa sponsorship "
+                                                      "and international applicants welcome."))
+        assert many.score == one.score
+
+    def test_a_negated_phrase_earns_nothing(self):
+        plain = assessed(job())
+        refused = assessed(job(description=ENGLISH_AD + " Please note: no visa sponsorship."))
+        assert refused.score == plain.score
+        assert not any("hires from abroad" in r for r in refused.reasons)
+
+    def test_a_negation_does_not_cancel_a_separate_true_phrase(self):
+        a = assessed(job(description=ENGLISH_AD + " No visa sponsorship, but relocation "
+                                                   "assistance is available."))
+        assert any("relocation assistance" in r for r in a.reasons)
+        assert not any("'visa sponsorship'" in r for r in a.reasons)
+
+    def test_other_languages_count(self):
+        a = assessed(job(description=ENGLISH_AD + " Wir bieten Umzugsunterstützung."))
+        assert any("hires from abroad" in r for r in a.reasons)
+
+    def test_a_word_inside_another_word_does_not_match(self):
+        """Whole-phrase matching, like every other list in the ranking."""
+        a = assessed(job(description=ENGLISH_AD + " We are relocation supportive."))
+        assert not any("hires from abroad" in r for r in a.reasons)
+
+    def test_zero_points_turns_it_off(self):
+        off = RankingSettings(keywords=SETTINGS.keywords, welcome_points=0)
+        a = assessed(job(description=ENGLISH_AD + " Relocation support offered."), settings=off)
+        assert not any("hires from abroad" in r for r in a.reasons)
+
+    def test_the_config_list_replaces_the_default(self):
+        s = RankingSettings.from_config({"keywords": ["QA"],
+                                         "ranking": {"welcome": ["Moving To Malmo"]}})
+        assert s.welcome == ("moving to malmo",)
+        a = assessed(job(description=ENGLISH_AD + " Help moving to Malmo."), settings=s)
+        assert any("moving to malmo" in r for r in a.reasons)
+        b = assessed(job(description=ENGLISH_AD + " Relocation support."), settings=s)
+        assert not any("hires from abroad" in r for r in b.reasons)
+
+    def test_a_bonus_never_makes_a_blocked_language_ad_viable(self):
+        a = assessed(job(description=ENGLISH_AD + " Fluent Danish is required. "
+                                                   "Relocation support offered."))
+        assert a.tier == UNVIABLE

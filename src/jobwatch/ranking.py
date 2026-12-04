@@ -54,6 +54,44 @@ DEFAULT_REMOTE_REGIONS: tuple[str, ...] = (
 )
 REMOTE_RESTRICTED_POINTS = -25
 
+#: Phrases saying the employer expects to hire from abroad. Applying from
+#: another country is a screen of its own, and an ad that offers to move you
+#: has already decided you are worth the trouble. One bonus however many
+#: phrases match: five ways of saying "we relocate people" are one fact.
+DEFAULT_WELCOME: tuple[str, ...] = (
+    # English
+    "relocation support", "relocation assistance", "relocation package",
+    "relocation bonus", "relocation allowance", "help with relocation",
+    "help you relocate", "support your relocation", "relocation is offered",
+    "relocation offered", "relocation provided", "visa sponsorship",
+    "international applicants", "international candidates",
+    "applicants from abroad", "candidates from abroad",
+    "applicants from all over the world", "open to relocation",
+    # Danish, Swedish, German, French, Italian, Spanish
+    "hjælp til flytning", "flyttehjælp", "flytthjälp", "hjälp med flytt",
+    "umzugsunterstützung", "umzugshilfe", "unterstützung beim umzug",
+    "aide à la relocalisation", "aide au déménagement", "package de relocation",
+    "supporto al trasferimento", "pacchetto di relocation",
+    "ayuda a la reubicación", "paquete de reubicación",
+)
+
+#: Phrases that say the opposite while containing a welcome phrase ("no visa
+#: sponsorship"). They are cut out of the text before the welcome phrases
+#: are looked for, so an ad saying "no visa sponsorship, relocation support
+#: offered" still earns the bonus for the half that is true.
+DEFAULT_WELCOME_NEGATED: tuple[str, ...] = (
+    "no relocation", "no visa sponsorship", "without relocation",
+    "not offer relocation", "cannot offer relocation", "unable to offer relocation",
+    "relocation is not offered", "relocation is not provided",
+    "relocation support is not", "relocation assistance is not",
+    "not provide relocation", "not open to relocation",
+    "not offer visa sponsorship", "cannot offer visa sponsorship",
+    "unable to offer visa sponsorship", "not provide visa sponsorship",
+    "visa sponsorship is not", "no international applicants",
+    "not accept international applicants",
+)
+WELCOME_POINTS = 10
+
 
 @dataclass(frozen=True)
 class RankingSettings:
@@ -66,6 +104,11 @@ class RankingSettings:
     profile: LanguageProfile = DEFAULT_PROFILE
     stale_after_days: int = 45
     remote_regions: tuple[str, ...] = DEFAULT_REMOTE_REGIONS
+    #: Phrases that say the employer hires from abroad (relocation help,
+    #: visa sponsorship, "international applicants welcome").
+    welcome: tuple[str, ...] = DEFAULT_WELCOME
+    welcome_negated: tuple[str, ...] = DEFAULT_WELCOME_NEGATED
+    welcome_points: int = WELCOME_POINTS
 
     @classmethod
     def from_config(cls, config: Mapping | None, keywords: Iterable[str] | None = None) -> "RankingSettings":
@@ -86,6 +129,11 @@ class RankingSettings:
             stale_after_days=int(section.get("stale_after_days", 45)),
             remote_regions=tuple(str(r).lower() for r in
                                  section.get("remote_regions", DEFAULT_REMOTE_REGIONS)),
+            welcome=tuple(str(w).lower() for w in
+                          section.get("welcome", DEFAULT_WELCOME)),
+            welcome_negated=tuple(str(w).lower() for w in
+                                  section.get("welcome_negated", DEFAULT_WELCOME_NEGATED)),
+            welcome_points=int(section.get("welcome_points", WELCOME_POINTS)),
         )
 
 
@@ -187,6 +235,25 @@ def _remote_points(location: str, regions: Sequence[str]) -> tuple[int, list[str
     return REMOTE_RESTRICTED_POINTS, [f"{REMOTE_RESTRICTED_POINTS} remote only for {restriction}"]
 
 
+def _welcome_points(lowered: str, settings: "RankingSettings") -> tuple[int, list[str]]:
+    """Reward an ad that says it hires from abroad.
+
+    Negated phrases are blanked first, so "no visa sponsorship" never counts
+    as "visa sponsorship". The reason line names what matched, because a
+    phrase list is exactly the kind of heuristic you need to be able to audit.
+    """
+    if not settings.welcome or settings.welcome_points <= 0:
+        return 0, []
+    text = lowered
+    for phrase in settings.welcome_negated:
+        text = re.sub(rf"(?<![\w]){re.escape(phrase)}(?![\w])", " ", text)
+    found = [w for w in settings.welcome if _word_in(w, text)]
+    if not found:
+        return 0, []
+    shown = ", ".join(f"'{w}'" for w in found[:3])
+    return settings.welcome_points, [f"+{settings.welcome_points} hires from abroad: {shown}"]
+
+
 def _history_points(prior: Prior | None) -> tuple[int, list[str]]:
     if prior is None or prior.status == "new":
         return 0, []
@@ -235,6 +302,10 @@ def assess(vacancy: Vacancy, settings: RankingSettings, prior: Prior | None = No
     reasons += why
 
     points, why = _remote_points(vacancy.location, settings.remote_regions)
+    score += points
+    reasons += why
+
+    points, why = _welcome_points(lowered, settings)
     score += points
     reasons += why
 
