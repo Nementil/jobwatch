@@ -115,6 +115,12 @@ It is all heuristic, and it never hides anything: unviable jobs are listed last 
 greyed in the GUI, with a *Hide unviable* toggle that is off by default. Weights,
 boost words and seniority penalties are in the `ranking:` section of the config.
 
+An ad that says it hires from abroad (relocation support, visa sponsorship,
+"international applicants welcome", in six languages) gets one bonus, shown as
+`+10 hires from abroad: ...`. Applying from another country is a screen of its own,
+and these are the employers who have already decided to look past it. Negations
+("no visa sponsorship") are removed before the phrases are matched.
+
 ## Configuration
 
 `config.yaml` holds the search; `config.private.yaml`, if present, is merged on top

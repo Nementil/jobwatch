@@ -124,6 +124,16 @@ ranking:
   #     at least 3 years: 20
   #     at least five years: 30
   #     several years: 20
+  # welcome: phrases saying the employer hires from abroad (relocation help, visa
+  # sponsorship, "international applicants"). One bonus of welcome_points however
+  # many match. A built-in list in six languages is used when this is absent;
+  # setting it REPLACES that list. welcome_negated holds the phrases cut out first,
+  # so "no visa sponsorship" never counts. welcome_points: 0 turns the bonus off.
+  #   welcome_points: 10
+  #   welcome:
+  #     - relocation support
+  #     - visa sponsorship
+  #     - international applicants
   penalise:
     senior: 10
     lead: 10
