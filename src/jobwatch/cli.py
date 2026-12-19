@@ -6,6 +6,8 @@
     python -m jobwatch run --refresh  fetch again now, except boards with their own limit
     python -m jobwatch stats        what the store currently holds
     python -m jobwatch inbox        a local page to paste an advert into and score it
+    python -m jobwatch discover <link>   the config entry for an employer's own job feed
+    python -m jobwatch discover     the same for every employer already applied to
 
 --dry exists because the first run of a new source is the one most likely to
 be wrong, and without it a bad selector silently marks a hundred junk rows as
@@ -28,7 +30,7 @@ from .ranking import RankingSettings, rank_jobs
 from .report import render_console, render_markdown
 from .sources.fetchcache import apply_limit
 from .sources import (ArbeitnowSource, AshbySource, BreezySource, BrowserSource, CustomJSONSource,
-                      GreenhouseSource, PageWatchSource, RecruiteeSource,
+                      EasyCruitSource, GreenhouseSource, PageWatchSource, RecruiteeSource,
                       HimalayasSource, JobBankSource, JobicySource, JobTechSource, LeverSource,
                       RemoteOKSource, RemotiveSource, RSSSource, SmartRecruitersSource,
                       Source, SuccessFactorsSource, WorkableSource, filter_jobs)
@@ -42,7 +44,7 @@ log = logging.getLogger("jobwatch")
 ATS_TYPES = {
     "greenhouse": GreenhouseSource, "lever": LeverSource, "ashby": AshbySource,
     "workable": WorkableSource, "smartrecruiters": SmartRecruitersSource,
-    "breezy": BreezySource, "recruitee": RecruiteeSource,
+    "breezy": BreezySource, "recruitee": RecruiteeSource, "easycruit": EasyCruitSource,
 }
 
 #: Multi-employer boards with an official keyless API. Extra config keys
@@ -135,6 +137,10 @@ def build_sources(config: dict) -> list[Source]:
                 hint = (f" ({kind} needs `slug:`, the company's name in its careers URL; "
                         "see the ATS list in config.example.yaml)")
             log.error("source %r missing required key %s, skipping%s", entry.get("name"), exc, hint)
+        except ValueError as exc:
+            # A value the source cannot work with (pagewatch without its sentence).
+            # One bad entry costs that source, not the run.
+            log.error("source %r: %s, skipping", entry.get("name"), exc)
     return sources
 
 
@@ -347,6 +353,61 @@ def consent(source_name: str | None, config_path: str) -> int:
     return 0 if save_consent_state(entry["url"], out) else 1
 
 
+def discover(link: str, company: str, config_path: str, db_path: str) -> int:
+    """Print config entries for employer job feeds: one link's, or the store's.
+
+    Nothing is written anywhere. Each entry printed was read once and returned
+    jobs; a feed that did not answer is named with the reason instead.
+    """
+    from . import discover as finder
+
+    def report(board, company: str) -> bool:
+        try:
+            jobs = finder.count_jobs(board.entry)
+        except Exception as exc:                 # one unreadable feed must not stop the list
+            print(f"# {company or board.label}: {board.system} feed did not answer ({exc})")
+            return False
+        print(f"# {board.system}: {jobs} jobs listed today" + (f". Note: {board.note}" if board.note else ""))
+        print(finder.render(board, company))
+        return True
+
+    if link:
+        try:
+            boards = finder.find(link)
+        except OSError as exc:
+            log.error("could not open %s: %s", link, exc)
+            return 1
+        if not boards and finder.is_aggregator(link):
+            print("that is a job board's link, not the employer's. Give discover the "
+                  "employer's own careers page or job link.")
+            return 1
+        if not boards:
+            print("no known hiring system in that link or its page. If the page lists jobs, "
+                  "`jobwatch probe <link>` finds selectors for a browser source.")
+            return 1
+        return 0 if any([report(board, company) for board in boards]) else 1
+
+    config = load_config(Path(config_path)) if Path(config_path).exists() else {}
+    with JobStore(db_path) as store:
+        rows = [row for status in finder.WORTHWHILE for row in store.by_status(status)]
+    leads = finder.from_rows(rows, config)
+    found = [lead for lead in leads if lead.board is not None]
+    print(f"# {len(rows)} vacancies applied to; {len(found)} employers whose link names a feed "
+          "that the config does not read yet")
+    for lead in found:
+        report(lead.board, lead.company)
+    rest = [lead for lead in leads if lead.board is None]
+    own = [lead for lead in rest if lead.url.startswith("http") and not finder.is_aggregator(lead.url)]
+    if own:
+        print(f"# {len(own)} more employers have a link on their own site that names no hiring system.")
+        print("# Their careers page may: jobwatch discover <link> --company \"Name\"")
+        for lead in own:
+            print(f"#   {lead.company}: {lead.url}")
+    if len(rest) > len(own):
+        print(f"# {len(rest) - len(own)} others have only a job-board link or none on record.")
+    return 0
+
+
 def tolerant_output() -> None:
     """Let the report print a character the output stream cannot encode.
 
@@ -367,16 +428,18 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="jobwatch", description="Job board monitor.")
     parser.add_argument("command",
                         choices=["run", "stats", "gui", "mark", "add", "consent", "capture", "audit",
-                                 "probe", "inbox"])
+                                 "probe", "inbox", "discover"])
     parser.add_argument("needle", nargs="?",
-                        help="mark: text identifying the job; probe: the page URL")
+                        help="mark: text identifying the job; probe: the page URL; "
+                             "discover: a link to an employer's job or careers page")
     parser.add_argument("status", nargs="?", choices=STATUSES,
                         help="mark: the status to move it to")
     parser.add_argument("--note", default="", help="free text stored with the status")
     # add: flags rather than more positionals. Four positionals where two are
     # already optional is a parser nobody can use without reading --help, and
     # the shape that broke the GUI launcher once already.
-    parser.add_argument("--company", help="add: employer name (required)")
+    parser.add_argument("--company", help="add: employer name (required); "
+                                          "discover: the employer's name for the entry")
     parser.add_argument("--title", help="add: job title (required)")
     parser.add_argument("--url", default="", help="add: link to the posting")
     parser.add_argument("--location", default="", help="add: where the job is")
@@ -442,6 +505,9 @@ def main(argv: list[str] | None = None) -> int:
         if not candidates:
             print("  none: the page may need longer to render, or a login")
         return 0
+
+    if args.command == "discover":
+        return discover(args.needle or "", args.company or "", args.config, args.db)
 
     if args.command == "add":
         if not args.company or not args.title:

@@ -161,3 +161,26 @@ def test_config_builds_it_and_a_missing_url_is_reported(caplog):
 def test_constructor_requires_a_url():
     with pytest.raises(KeyError):
         JobPostingSitemapSource("board")
+
+
+def test_a_list_of_paths_keeps_a_page_that_has_any_of_them():
+    """Workday puts the town in the address: /job/<town>/<title>_<number>."""
+    base = "https://acme.wd3.myworkdayjobs.com/Careers/job"
+    sitemap = "".join(f"<url><loc>{base}/{town}/Test-Engineer_R{n}</loc></url>"
+                      for n, town in enumerate(("Ballerup", "MN-Shakopee", "Copenhagen")))
+    src = JobPostingSitemapSource("wd", url=f"{base}/siteMap.xml",
+                                  path=["/job/Ballerup/", "/job/Copenhagen/"])
+    assert src.job_urls(sitemap) == [f"{base}/Ballerup/Test-Engineer_R0", f"{base}/Copenhagen/Test-Engineer_R2"]
+    [built] = build_sources({"sources": [{"name": "wd", "type": "sitemap", "url": f"{base}/siteMap.xml",
+                                          "path": ["/job/Ballerup/"]}]})
+    assert built.job_urls(sitemap) == [f"{base}/Ballerup/Test-Engineer_R0"]
+
+
+@pytest.mark.parametrize("plus", ["+", "&#x2B;", "&#43;", "&plus;"])
+def test_the_plus_of_the_block_type_may_be_written_as_an_entity(plus):
+    page = (f'<script type="application/ld{plus}json">'
+            '{"@type": "JobPosting", "title": "IT-Supporter", '
+            '"hiringOrganization": {"name": "Moment A/S"}}</script>')
+    [job] = JobPostingSitemapSource("board", url="https://x.invalid/sitemap").parse(
+        json.dumps({"https://x.invalid/job/it-supporter": page}))
+    assert (job.title, job.company) == ("IT-Supporter", "Moment A/S")

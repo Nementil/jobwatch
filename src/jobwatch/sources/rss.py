@@ -11,6 +11,7 @@ is why the Danish market is reachable here without scraping anything.
 
 from __future__ import annotations
 
+import html
 import re
 import time
 import urllib.request
@@ -176,6 +177,7 @@ class RSSSource(Source):
 
     def parse(self, payload: str) -> list[Job]:
         feed = feedparser.parse(payload)
+        places = teamtailor_places(payload) if "<tt:location>" in payload else {}
         jobs: list[Job] = []
         for entry in feed.entries:
             title = getattr(entry, "title", "")
@@ -210,7 +212,7 @@ class RSSSource(Source):
                         company=company,
                         url=link,
                         source=self.name,
-                        location=location or normalise_location(entry),
+                        location=location or places.get(link, "") or normalise_location(entry),
                         posted=_entry_date(entry),
                         tags=tags,
                         description=_entry_description(entry),
@@ -277,6 +279,39 @@ def _location_from_text(*fragments: str) -> str:
             if hint.lower() in lowered:
                 return hint
     return ""
+
+
+_ITEM = re.compile(r"<item\b[^>]*>(.*?)</item>", re.S)
+_TT_LOCATION = re.compile(r"<tt:location>(.*?)</tt:location>", re.S)
+
+
+def _element(block: str, tag: str) -> str:
+    m = re.search(rf"<{tag}>(.*?)</{tag}>", block, re.S)
+    return normalise_text(html.unescape(re.sub(r"<!\[CDATA\[|\]\]>", "", m.group(1)))) if m else ""
+
+
+def teamtailor_places(payload: str) -> dict[str, str]:
+    """Every place of every job in a Teamtailor feed, by job link.
+
+    Teamtailor gives each office of a job its own <tt:location>. The feed
+    parser keeps one value per element name, so of a job open in Stockholm,
+    Uppsala and Växjö it remembers Växjö alone, and the location filter then
+    drops a job that Stockholm would have kept. The feed text is read
+    instead: "Stockholm, Sweden; Uppsala, Sweden; Växjö, Sweden". A job
+    marked fully remote gets "Remote" as one more place.
+    """
+    places: dict[str, str] = {}
+    for item in _ITEM.findall(payload):
+        link = _element(item, "link")
+        found = []
+        for block in _TT_LOCATION.findall(item):
+            town = _element(block, "tt:city") or _element(block, "tt:name")
+            found.append(", ".join(p for p in (town, _element(block, "tt:country")) if p))
+        if _element(item, "remoteStatus") == "fully":
+            found.append("Remote")
+        if link and any(found):
+            places[link] = "; ".join(dict.fromkeys(p for p in found if p))
+    return places
 
 
 def normalise_location(entry: Any) -> str:

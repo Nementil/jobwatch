@@ -106,3 +106,11 @@ def test_config_builds_it_and_missing_base_url_is_reported(caplog):
 def test_constructor_requires_base_url():
     with pytest.raises(KeyError):
         SuccessFactorsSource("sf")
+
+
+def test_a_page_without_the_job_location_line_still_gives_its_labelled_place():
+    """Some sites have no "Job Location:" line, only a country one."""
+    page = ('<span class="joblayouttoken-label">Country/Region: </span> '
+            '<span xml:lang="de-DE" class="rtltextaligneligible">Denmark, Germany </span>')
+    assert SuccessFactorsSource.location(page) == "Denmark, Germany"
+    assert SuccessFactorsSource.location("<html>nothing labelled</html>") == ""

@@ -389,6 +389,23 @@ sources:
   #   <slug>.teamtailor.com                ->  type: rss, url .../jobs.rss
   #   <slug>.recruitee.com (or a custom domain serving /api/offers/)
   #                                        ->  type: recruitee (base_url: for the custom domain)
+  #   <slug>.easycruit.com                 ->  type: easycruit
+  #   <tenant>.wdN.myworkdayjobs.com/<site> (Workday)
+  #                                        ->  type: sitemap, url: .../<site>/siteMap.xml
+  #       Workday puts the town in the address, so pick places with
+  #       path: ["/job/Ballerup/"]. It answers 429 after a few quick requests:
+  #       keep detail_limit near 10 and min_interval_hours: 24.
+  #   candidate.hr-manager.net/...customer=<alias> (HR Manager)
+  #   <host>.oraclecloud.com/hcmUI/CandidateExperience/.../sites/<site> (Oracle)
+  #                                        ->  type: json, with nested fields
+  #       (title_field / location_field may be a path, "PositionLocation.Name";
+  #        items may step into a list, "items.0.requisitionList")
+  #
+  # You do not have to work any of this out by hand:
+  #     python -m jobwatch discover <a link to one of the employer's jobs>
+  # prints the entry for that employer's feed after reading it once, and
+  #     python -m jobwatch discover
+  # does the same for every employer you have marked as applied to.
   #   a SAP SuccessFactors site (page source mentions "successfactors"/"rmk")
   #                                        ->  type: successfactors, base_url: + query:
   #       Reads /sitemap.xml and fetches only job pages whose link has a

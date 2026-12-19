@@ -19,6 +19,8 @@ python -m jobwatch inbox          # local page: paste an advert, get its verdict
 python -m jobwatch capture        # save real ads to ads/ for labelling
 python -m jobwatch audit          # how often the language check agrees with you
 python -m jobwatch probe <url>    # find the card selector for a board with no feed
+python -m jobwatch discover <url> # the config entry for an employer's own job feed
+python -m jobwatch discover       # the same, for every employer already applied to
 
 python -m jobwatch mark Systematic applied --note "sent QA CV"
 python -m jobwatch mark Systematic rejected
@@ -296,6 +298,7 @@ src/jobwatch/
   capture.py         save real ads, read labels back, audit
   inbox.py           local page for pasted adverts: verdict, keep, skip
   probe.py           render a page, rank candidate card selectors
+  discover.py        recognise an employer's hiring system from a link, print its entry
   sources/
     base.py          Source ABC: fetch/parse split, failure isolation
     rss.py           feedparser (also covers Teamtailor, We Work Remotely)
@@ -315,6 +318,7 @@ tests/
   test_boards.py     board and ATS parsers, from documented shapes
   test_capture.py    capture, labels, audit
   test_inbox.py      pasted adverts: form, verdict, recording, HTTP
+  test_discover.py   an employer's feed from a link, a page, the applied jobs
   test_real_ads.py   the detector against ads you labelled
   test_gui.py        input parsing + row/results alignment (opt in)
   fixtures/          saved payloads

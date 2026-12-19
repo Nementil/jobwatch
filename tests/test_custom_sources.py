@@ -83,3 +83,48 @@ class TestPerSourceKeywords:
         matched, collected = collect_matching({"keywords": ["qa"]}, sources=[notice, strict])
         assert collected == 2
         assert [j.company for j in matched] == ["Flashbulb Games"]
+
+
+class TestNestedFields:
+    """Feeds from hiring systems nest more than a studio's own endpoint does."""
+
+    def test_a_number_in_the_path_steps_into_a_list(self):
+        # Oracle Recruiting wraps its one search result in a list.
+        payload = json.dumps({"items": [{"requisitionList": [
+            {"Id": "432", "Title": "IT Officer", "PrimaryLocation": "Copenhagen, Denmark",
+             "ShortDescriptionStr": "Runs the office IT."}]}]})
+        [job] = CustomJSONSource(
+            "oracle", "https://x.invalid/api", "Acme", items="items.0.requisitionList",
+            title_field="Title", location_field="PrimaryLocation",
+            description_field="ShortDescriptionStr",
+            url_template="https://x.invalid/sites/acme/job/{Id}").parse(payload)
+        assert (job.title, job.location, job.url) == (
+            "IT Officer", "Copenhagen, Denmark", "https://x.invalid/sites/acme/job/432")
+        assert job.description == "Runs the office IT."
+
+    def test_a_field_can_be_a_path_into_the_job(self):
+        # HR Manager puts the town inside an object.
+        payload = json.dumps({"Items": [
+            {"Name": "IT Supporter", "AdvertisementUrl": "https://x.invalid/ad?id=1",
+             "PositionLocation": {"Name": "København"}},
+            {"Name": "No place on this one", "AdvertisementUrl": "https://x.invalid/ad?id=2",
+             "PositionLocation": None}]})
+        jobs = CustomJSONSource("hr", "https://x.invalid/api", "Acme", items="Items", title_field="Name",
+                                location_field="PositionLocation.Name",
+                                url_template="{AdvertisementUrl}").parse(payload)
+        assert [(j.title, j.location) for j in jobs] == [
+            ("IT Supporter", "København"), ("No place on this one", "")]
+
+    def test_a_path_that_leads_nowhere_is_zero_jobs(self):
+        source = CustomJSONSource("x", "https://x.invalid/api", "Acme", items="items.3.requisitionList")
+        assert source.parse(json.dumps({"items": [{"requisitionList": [{"title": "A"}]}]})) == []
+        assert source.parse(json.dumps({"items": "not a list"})) == []
+
+
+def test_a_source_that_refuses_its_settings_is_skipped_not_fatal(caplog):
+    from jobwatch.cli import build_sources
+    built = build_sources({"sources": [
+        {"name": "empty-page", "type": "pagewatch", "url": "https://x.invalid", "empty_text": " "},
+        {"name": "fine", "type": "json", "url": "https://x.invalid/api", "company": "Acme"}]})
+    assert [s.name for s in built] == ["fine"]
+    assert "empty-page" in caplog.text

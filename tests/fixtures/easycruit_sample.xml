@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<VacancyList generated="2026-12-19T09:33:26" xmlns="urn:EasyCruit" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.easycruit.com/dtd/vacancy-list.xsd">
+<Vacancy id="3688013" date_start="2026-12-17" date_end="2027-01-07" reference_number="" date_modified="2026-12-17 10:22:20">
+<Versions>
+<Version language="en">
+<Title>1st Line IT Supporter</Title>
+<TitleHeading>Join our team in Copenhagen</TitleHeading>
+<AlternativeCompanyName>Headsetco Group</AlternativeCompanyName>
+<ApplicationDeadline>07/01/2027</ApplicationDeadline>
+<Location>Hvidovre, Copenhagen</Location>
+<Engagement>ASAP</Engagement>
+<DailyHours/>
+<Region>
+<Country id="58" name="Denmark">
+<County id="505">Region Hovedstaden</County>
+</Country>
+</Region>
+<Categories>
+<Item type="job-level" id="79549">Employee</Item>
+<Item type="duration" id="permanent">Permanent</Item>
+<Item type="extent" id="fulltime">Full-time</Item>
+</Categories>
+</Version>
+</Versions>
+<Departments>
+<Department id="230527">
+<Name>Global IT</Name>
+<VacancyURL>https://headsetco.easycruit.com/vacancy/3688013/230527</VacancyURL>
+<ApplicationURL>https://headsetco.easycruit.com/vacancy/application/3688013/230527</ApplicationURL>
+</Department>
+</Departments>
+</Vacancy>
+<Vacancy id="3539825" date_start="2026-12-08" date_end="2026-12-31" reference_number="" date_modified="2026-12-08 14:37:23">
+<Versions>
+<Version language="da">
+<Title>Salgskoordinator</Title>
+<TitleHeading>Join our team in Copenhagen</TitleHeading>
+<AlternativeCompanyName>Join Headsetco Group</AlternativeCompanyName>
+<ApplicationDeadline>31/12/2026</ApplicationDeadline>
+<Location>Hvidovre, Copenhagen</Location>
+<Engagement/>
+<DailyHours/>
+<Region>
+<Country id="58" name="Denmark">
+<County id="505">Region Hovedstaden</County>
+</Country>
+</Region>
+<Categories>
+<Item type="area-of-interest" id="79539">Global Sales</Item>
+<Item type="job-level" id="79549">Employee</Item>
+<Item type="duration" id="permanent">Permanent</Item>
+<Item type="extent" id="fulltime">Full-time</Item>
+</Categories>
+</Version>
+<Version language="en">
+<Title>Sales Coordinator</Title>
+<TitleHeading>Join our team in Copenhagen</TitleHeading>
+<AlternativeCompanyName>Join Headsetco Group</AlternativeCompanyName>
+<ApplicationDeadline>31/12/2026</ApplicationDeadline>
+<Location>Hvidovre, Copenhagen</Location>
+<Engagement/>
+<DailyHours/>
+<Region>
+<Country id="58" name="Denmark">
+<County id="505">Region Hovedstaden</County>
+</Country>
+</Region>
+<Categories>
+<Item type="area-of-interest" id="79539">Global Sales</Item>
+<Item type="job-level" id="79549">Employee</Item>
+<Item type="duration" id="permanent">Permanent</Item>
+<Item type="extent" id="fulltime">Full-time</Item>
+</Categories>
+</Version>
+</Versions>
+<Departments>
+<Department id="230503">
+<Name>Global Sales &amp; Marketing</Name>
+<VacancyURL>https://headsetco.easycruit.com/vacancy/3539825/230503</VacancyURL>
+<ApplicationURL>https://headsetco.easycruit.com/vacancy/application/3539825/230503</ApplicationURL>
+</Department>
+</Departments>
+</Vacancy>
+<Vacancy id="1" date_start="2026-12-01">
+<Versions/>
+</Vacancy>
+</VacancyList>

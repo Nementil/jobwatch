@@ -35,8 +35,10 @@ from .boards import parse_date
 _URL_ENTRY = re.compile(r"<url>(.*?)</url>", re.S)
 _LOC = re.compile(r"<loc>\s*(.*?)\s*</loc>", re.S)
 _LASTMOD = re.compile(r"<lastmod>\s*(.*?)\s*</lastmod>", re.S)
+# Some sites write the "+" of the type as an HTML entity (jobdanmark.dk: "ld&#x2B;json").
 _LD_JSON = re.compile(
-    r"<script[^>]*type\s*=\s*[\"']application/ld\+json[\"'][^>]*>(.*?)</script>", re.S | re.I)
+    r"<script[^>]*type\s*=\s*[\"']application/ld(?:\+|&#x2B;|&#43;|&plus;)json[\"'][^>]*>(.*?)</script>",
+    re.S | re.I)
 _TAG = re.compile(r"<[^>]+>")
 
 
@@ -92,23 +94,27 @@ class JobPostingSitemapSource(Source):
                    Empty keeps every job page. A prefilter, not the filter:
                    the real title goes through the keyword filter afterwards.
     path:          what a job page's address contains, to leave out the
-                   sitemap's other pages. "/job/" by default.
+                   sitemap's other pages. "/job/" by default. A list keeps a
+                   page that contains any of them, which is how one place is
+                   picked on a site that puts the town in the address
+                   (Workday: ["/job/Ballerup/", "/job/Copenhagen/"]).
     detail_limit:  the most pages fetched in one run, newest first.
     """
 
     def __init__(self, name: str, query: str = "", url: str = "", company: str = "",
-                 path: str = "/job/", detail_limit: int = 40) -> None:
+                 path: str | list[str] = "/job/", detail_limit: int = 40) -> None:
         if not url:
             raise KeyError("url")
         self.name = name
         self.url = url
         self.company = company
         self.path = path
+        self.paths = tuple(p for p in ([path] if isinstance(path, str) else path) if p)
         self.words = tuple(w.lower() for w in str(query).replace(",", " ").split())
         self.detail_limit = int(detail_limit)
 
     def wanted(self, url: str) -> bool:
-        if self.path and self.path not in url:
+        if self.paths and not any(p in url for p in self.paths):
             return False
         slug = urllib.parse.unquote(url.rstrip("/").rsplit("/", 1)[-1]).lower()
         tokens = [t for t in re.split(r"[^a-z0-9]+", slug) if t]

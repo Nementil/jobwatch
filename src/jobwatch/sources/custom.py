@@ -34,11 +34,18 @@ def _fetch(url: str, rate_limit: float) -> str:
 
 
 def _dig(data: Any, path: str) -> Any:
-    """Follow a dotted path ("data.jobs") into nested dicts; None if absent."""
+    """Follow a dotted path ("data.jobs") into nested dicts; None if absent.
+
+    A number steps into a list ("items.0.requisitionList"), for feeds that wrap
+    their one result in a list.
+    """
     for key in [p for p in path.split(".") if p]:
-        if not isinstance(data, dict):
+        if isinstance(data, list) and key.isdigit():
+            data = data[int(key)] if int(key) < len(data) else None
+        elif isinstance(data, dict):
+            data = data.get(key)
+        else:
             return None
-        data = data.get(key)
     return data
 
 
@@ -50,7 +57,9 @@ class CustomJSONSource(Source):
     """A site's own JSON list of openings.
 
     items:         dotted path to the list in the response ("data.jobs").
-    title_field:   the field holding the job title ("position").
+    title_field:   the field holding the job title ("position"). This one, and
+                   location_field and description_field, may be a dotted path
+                   into the job's own data ("PositionLocation.Name").
     url_template:  link for each job, filled from its fields ("{base}/file/{pdf}");
                    empty means every job links to `page_url`.
     """
@@ -82,12 +91,12 @@ class CustomJSONSource(Source):
                                                       if not isinstance(v, (dict, list))})
                         if self.url_template else self.page_url)
                 jobs.append(Job(
-                    title=_plain(row.get(self.title_field)),
+                    title=_plain(_dig(row, self.title_field)),
                     company=self.company,
                     url=link,
                     source=self.name,
-                    location=_plain(row.get(self.location_field)) if self.location_field else "",
-                    description=_plain(row.get(self.description_field)),
+                    location=_plain(_dig(row, self.location_field)) if self.location_field else "",
+                    description=_plain(_dig(row, self.description_field)),
                 ))
             except (KeyError, ValueError):
                 # A row missing a template field, or with no title, costs that row only.

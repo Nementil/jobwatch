@@ -1,4 +1,4 @@
-from .ats import (AshbySource, BreezySource, GreenhouseSource, LeverSource, RecruiteeSource, SmartRecruitersSource,
+from .ats import (AshbySource, BreezySource, EasyCruitSource, GreenhouseSource, LeverSource, RecruiteeSource, SmartRecruitersSource,
                   SuccessFactorsSource,
                   WorkableSource)
 from .base import Source, filter_jobs
@@ -13,7 +13,7 @@ __all__ = [
     "Source", "filter_jobs", "RSSSource", "split_title_company",
     "BrowserSource", "JobBoardPage", "RawListing", "listings_to_jobs",
     "GreenhouseSource", "LeverSource", "AshbySource", "WorkableSource",
-    "SmartRecruitersSource", "BreezySource", "RecruiteeSource", "RemotiveSource", "RemoteOKSource", "JobicySource",
+    "SmartRecruitersSource", "BreezySource", "EasyCruitSource", "RecruiteeSource", "RemotiveSource", "RemoteOKSource", "JobicySource",
     "HimalayasSource", "ArbeitnowSource", "JobTechSource", "JobBankSource", "SuccessFactorsSource",
     "CustomJSONSource", "PageWatchSource", "JobPostingSitemapSource",
 ]

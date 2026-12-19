@@ -533,7 +533,12 @@ class SuccessFactorsSource(Source):
 
         m = re.search(r"Job Location:\s*</span>\s*<span[^>]*>(.*?)</span>", page, re.S)
         if not m:
-            return ""
+            # Sites laid out without that line still label a town or a country
+            # ("Country/Region: Denmark, Germany").
+            found = [cls._plain(value) for value in re.findall(
+                r"(?:Location|City|Country/Region|Country):\s*</span>\s*<span[^>]*>(.*?)</span>",
+                page, re.S)]
+            return ", ".join(dict.fromkeys(v for v in found if v))
         # Multi-site jobs list several places ("Neumuenster, DE, Nordborg, DK"): every
         # code is spelled out, except one followed by "US", which is a US state
         # ("Wilmington, DE, US" is Delaware, not Germany).
@@ -571,3 +576,72 @@ class SuccessFactorsSource(Source):
             return []
         jobs = [self.parse_page(url, page) for url, page in pages.items() if isinstance(page, str)]
         return [j for j in jobs if j is not None]
+
+
+class EasyCruitSource(Source):
+    """Visma EasyCruit vacancy export, common with Nordic employers.
+
+        https://<slug>.easycruit.com/export/xml/vacancy/list.xml
+
+    The careers page at <slug>.easycruit.com is rendered from the same data.
+    The export lists every open vacancy with its title, town, country and
+    link, and no advert text, so the language check has only the title to go
+    on. A vacancy can be published in several languages; the English version
+    is used when there is one.
+    """
+
+    NAMESPACE = "{urn:EasyCruit}"
+
+    def __init__(self, name: str, slug: str, company: str = "") -> None:
+        self.name = name
+        self.slug = slug
+        self.company = company
+
+    @property
+    def url(self) -> str:
+        return f"https://{self.slug}.easycruit.com/export/xml/vacancy/list.xml"
+
+    def fetch(self) -> str:
+        return _fetch_json(self.url, self.rate_limit_seconds)
+
+    def parse(self, payload: str) -> list[Job]:
+        import xml.etree.ElementTree as ET
+
+        from .boards import parse_date
+
+        try:
+            root = ET.fromstring(payload)
+        except ET.ParseError:
+            return []
+        ns = self.NAMESPACE
+
+        def text(node: Any, tag: str) -> str:
+            found = node.find(ns + tag) if node is not None else None
+            return " ".join((found.text or "").split()) if found is not None else ""
+
+        jobs: list[Job] = []
+        for vacancy in root.iter(ns + "Vacancy"):
+            versions = vacancy.findall(f"{ns}Versions/{ns}Version")
+            if not versions:
+                continue
+            version = next((v for v in versions if v.get("language") == "en"), versions[0])
+            country = version.find(f"{ns}Region/{ns}Country")
+            place = [text(version, "Location")]
+            if country is not None and country.get("name") and country.get("name") not in place[0]:
+                place.append(country.get("name"))
+            department = vacancy.find(f"{ns}Departments/{ns}Department")
+            link = text(department, "VacancyURL") or (
+                f"https://{self.slug}.easycruit.com/vacancy/{vacancy.get('id', '')}")
+            try:
+                jobs.append(Job(
+                    title=text(version, "Title"),
+                    company=self.company or text(version, "AlternativeCompanyName") or self.slug,
+                    url=link,
+                    source=self.name,
+                    location=", ".join(p for p in place if p),
+                    posted=parse_date(vacancy.get("date_start")),
+                    tags=tuple(t for t in (text(department, "Name"),) if t),
+                ))
+            except ValueError:
+                continue
+        return jobs
