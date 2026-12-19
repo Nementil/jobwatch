@@ -158,3 +158,15 @@ class TestJobMatches:
     def test_blank_keywords_are_ignored(self):
         job = Job(title="Chef", company="X", url="https://x.com/1", source="s")
         assert not job.matches(["", "   "])
+
+
+def test_an_entity_left_in_a_title_or_employer_is_turned_into_its_character():
+    """A feed that escapes twice leaves "&amp;" behind, and the vacancy no longer
+    matches its earlier listing."""
+    twice = Job(title="Engineer (C++ &amp; Python)", company="Bemanning &amp; Rekrytering AB",
+                url="https://example.com/1", source="feed")
+    once = Job(title="Engineer (C++ & Python)", company="Bemanning & Rekrytering AB",
+               url="https://example.com/1", source="feed")
+    assert twice.title == "Engineer (C++ & Python)"
+    assert twice.company == "Bemanning & Rekrytering AB"
+    assert twice.fingerprint == once.fingerprint

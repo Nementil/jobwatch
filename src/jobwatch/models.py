@@ -206,8 +206,11 @@ class Job:
 
     def __post_init__(self) -> None:
         # object.__setattr__ because the dataclass is frozen.
-        object.__setattr__(self, "title", normalise_title(self.title))
-        object.__setattr__(self, "company", normalise_text(self.company))
+        # Some feeds escape twice ("C++ &amp;amp; Python"), which leaves "&amp;" in
+        # the title after the feed reader has unescaped once. The same vacancy
+        # then fails to match its earlier listing.
+        object.__setattr__(self, "title", normalise_title(html.unescape(self.title or "")))
+        object.__setattr__(self, "company", normalise_text(html.unescape(self.company or "")))
         object.__setattr__(self, "location", normalise_text(self.location))
         object.__setattr__(self, "url", canonical_url(self.url))
         object.__setattr__(self, "source", normalise_text(self.source).lower())

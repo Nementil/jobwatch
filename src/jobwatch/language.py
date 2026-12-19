@@ -298,6 +298,11 @@ def _segment(clause: str, position: int) -> tuple[int, int]:
     return start, end
 
 
+#: How far a "not required" or "a plus" may sit from a language named in
+#: another statement of the same clause and still be about that language.
+_WAIVE_REACH = 60
+
+
 def _classify_clause(clause: str) -> dict[str, str]:
     """Language code -> 'required' | 'preferred' | 'waived' for one clause."""
     mentions = _mentions(clause)
@@ -320,7 +325,19 @@ def _classify_clause(clause: str) -> dict[str, str]:
             # Danish") the mention takes the nearest cue in the clause.
             start, end = _segment(clause, position)
             own = [cue for cue in cues if start <= cue[0] < end]
-            verdict = min(own or cues, key=lambda cue: abs(cue[0] - position))[1]
+            if not own:
+                # A "not required" or "a plus" borrowed from another statement
+                # has to be close by. "Ticket systems are a plus, not a
+                # requirement, and you are comfortable in Danish" is about the
+                # ticket systems.
+                near = [cue for cue in cues if cue[1] == "required"
+                        or abs(cue[0] - position) <= _WAIVE_REACH]
+                if not near:
+                    if weak:
+                        out.setdefault(code, "required")
+                    continue
+                own = near
+            verdict = min(own, key=lambda cue: abs(cue[0] - position))[1]
         elif weak:
             verdict = "required"
         else:

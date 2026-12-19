@@ -184,3 +184,20 @@ def test_the_plus_of_the_block_type_may_be_written_as_an_entity(plus):
     [job] = JobPostingSitemapSource("board", url="https://x.invalid/sitemap").parse(
         json.dumps({"https://x.invalid/job/it-supporter": page}))
     assert (job.title, job.company) == ("IT-Supporter", "Moment A/S")
+
+
+def test_description_keeps_one_statement_per_line():
+    """Flattened to one line, "... ikke et krav" ran into "Du behersker dansk" and
+    the ad read as "Danish not required"."""
+    from jobwatch.language import BLOCKED, assess_language
+    posting = {"@type": "JobPosting", "title": "QA Assistant",
+               "hiringOrganization": {"name": "Handelsfirma"},
+               "description": "&lt;ul&gt;&lt;li&gt;Erfaring fra studiejob kan være en fordel men "
+                              "ikke et krav&lt;/li&gt;&lt;li&gt;Du behersker dansk og engelsk i "
+                              "skrift og tale&lt;/li&gt;&lt;/ul&gt;"}
+    page = f'<script type="application/ld+json">{json.dumps(posting)}</script>'
+    [job] = source().parse(json.dumps({"https://example.dk/job/qa-assistant": page}))
+    assert job.description.splitlines() == [
+        "Erfaring fra studiejob kan være en fordel men ikke et krav",
+        "Du behersker dansk og engelsk i skrift og tale"]
+    assert assess_language(job.description).level == BLOCKED

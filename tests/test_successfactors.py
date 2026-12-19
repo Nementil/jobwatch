@@ -114,3 +114,21 @@ def test_a_page_without_the_job_location_line_still_gives_its_labelled_place():
             '<span xml:lang="de-DE" class="rtltextaligneligible">Denmark, Germany </span>')
     assert SuccessFactorsSource.location(page) == "Denmark, Germany"
     assert SuccessFactorsSource.location("<html>nothing labelled</html>") == ""
+
+
+def test_a_site_in_another_language_gives_its_place_from_the_address_data():
+    """A Polish site labels them "Miasto:" and "Kraj:"; the address data is the same."""
+    page = ('<span itemprop="address"><meta itemprop="addressLocality" content="Mierzyn">'
+            '<meta itemprop="postalCode" content="72-006">'
+            '<meta itemprop="addressCountry" content="PL"></span>'
+            '<span class="joblayouttoken-label">Miasto: </span> <span>Mierzyn </span>')
+    assert SuccessFactorsSource.location(page) == "Mierzyn, Poland"
+
+
+def test_description_keeps_one_statement_per_line():
+    page = ('<span itemprop="title">Test Engineer</span>'
+            '<span itemprop="description"><p>Fluent English is required.</p>'
+            '<ul><li>Danish is a plus</li></ul></span>')
+    job = SuccessFactorsSource("sf", base_url="https://jobs.example.com").parse_page(
+        "https://jobs.example.com/job/1", page)
+    assert job.description.splitlines() == ["Fluent English is required.", "Danish is a plus"]

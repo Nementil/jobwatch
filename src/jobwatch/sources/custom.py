@@ -96,7 +96,8 @@ class CustomJSONSource(Source):
                     url=link,
                     source=self.name,
                     location=_plain(_dig(row, self.location_field)) if self.location_field else "",
-                    description=_plain(_dig(row, self.description_field)),
+                    # Left as written, so paragraphs stay separate lines.
+                    description=str(_dig(row, self.description_field) or ""),
                 ))
             except (KeyError, ValueError):
                 # A row missing a template field, or with no title, costs that row only.

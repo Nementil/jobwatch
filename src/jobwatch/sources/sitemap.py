@@ -180,7 +180,10 @@ class JobPostingSitemapSource(Source):
                 location=location,
                 posted=parse_date(posting.get("datePosted")),
                 tags=tuple(k for k in kinds if isinstance(k, str) and k),
-                description=_plain(posting.get("description")),
+                # Left as written: Job turns paragraphs and list items into
+                # lines, which the language check reads one clause at a time.
+                description=(posting.get("description")
+                             if isinstance(posting.get("description"), str) else ""),
             )
         except ValueError:
             return None

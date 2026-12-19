@@ -276,3 +276,15 @@ class TestProfile:
             return rank_jobs([job], RankingSettings())[0].assessment.score
 
         assert score("Danish is a plus.") > score("Swedish is a plus.")
+
+
+def test_a_not_required_far_away_in_the_clause_is_not_about_the_language():
+    """Seen on a Danish ad: the waiver was about ticket systems, three statements back."""
+    ad = ("Det er en fordel, men ikke et krav, at du tidligere har beskæftiget dig med "
+          "IT-service management og ticket-systemer, og så er du komfortabel på dansk "
+          "i både tale og på skrift")
+    assert "da" not in read_evidence(ad).waived
+    assert "da" not in read_evidence(ad).preferred
+    # Close by, it still is.
+    assert "da" in read_evidence("We work in English, so Danish, although useful, "
+                                 "is not required").waived

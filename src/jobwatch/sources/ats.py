@@ -538,6 +538,14 @@ class SuccessFactorsSource(Source):
             found = [cls._plain(value) for value in re.findall(
                 r"(?:Location|City|Country/Region|Country):\s*</span>\s*<span[^>]*>(.*?)</span>",
                 page, re.S)]
+            if not found:
+                # A site in another language labels them otherwise ("Miasto:",
+                # "Kraj:"); the address data every page carries is the same everywhere.
+                town = re.search(r'itemprop="addressLocality"\s+content="([^"]*)"', page)
+                country = re.search(r'itemprop="addressCountry"\s+content="([^"]*)"', page)
+                code = cls._plain(country.group(1)) if country else ""
+                found = [cls._plain(town.group(1)) if town else "",
+                         _COUNTRY_CODES.get(code, code)]
             return ", ".join(dict.fromkeys(v for v in found if v))
         # Multi-site jobs list several places ("Neumuenster, DE, Nordborg, DK"): every
         # code is spelled out, except one followed by "US", which is a US state
@@ -565,7 +573,9 @@ class SuccessFactorsSource(Source):
                 url=url,
                 source=self.name,
                 location=self.location(page),
-                description=self._plain(desc.group(1)) if desc else "",
+                # Left as written (scripts are already gone), so paragraphs stay
+                # separate lines for the language check.
+                description=desc.group(1) if desc else "",
             )
         except ValueError:
             return None
